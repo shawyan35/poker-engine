@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Poker Engine</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">LOCAL TEXAS HOLD'EM</p>
+          <h1>Poker Engine</h1>
+        </div>
+        <div id="connection-status" class="status-pill offline">Offline</div>
+      </header>
+
+      <section class="setup panel">
+        <div class="field-group">
+          <label for="room-id">Room code</label>
+          <input id="room-id" value="TEST" maxlength="12">
+        </div>
+        <div class="field-group">
+          <label for="player-id">Player ID</label>
+          <input id="player-id" value="p1" maxlength="24">
+        </div>
+        <div class="field-group">
+          <label for="player-name">Display name</label>
+          <input id="player-name" value="Alice" maxlength="24">
+        </div>
+        <button id="create-button" class="secondary">Create room</button>
+        <button id="join-button" class="primary">Join room</button>
+        <button id="start-button" class="secondary" disabled>Start hand</button>
+        <button id="disconnect-button" class="secondary" disabled>Reset connection</button>
+      </section>
+
+      <p id="message" class="message">Create a room or join an existing room.</p>
+
+      <section class="table panel">
+        <div class="table-header">
+          <span id="room-label">Room —</span>
+          <span id="state-label">DEALING</span>
+        </div>
+        <div class="felt">
+          <div id="players" class="players"></div>
+          <div class="board-area">
+            <div id="board" class="cards empty">Board cards will appear here</div>
+            <div class="pot-display">POT <strong id="pot">0</strong></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="controls panel">
+        <div>
+          <p class="eyebrow">YOUR ACTION</p>
+          <p id="turn-label">Join the room to begin.</p>
+        </div>
+        <div id="action-buttons" class="action-buttons">
+          <button data-action="fold" class="danger" disabled>Fold</button>
+          <button data-action="check" disabled>Check</button>
+          <button data-action="call" disabled>Call</button>
+          <button data-action="bet" disabled>Bet</button>
+          <button data-action="raise" disabled>Raise</button>
+          <input id="amount" type="number" min="1" placeholder="Amount" disabled>
+        </div>
+      </section>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

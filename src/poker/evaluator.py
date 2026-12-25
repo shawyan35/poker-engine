@@ -96,13 +96,23 @@ def _check_four_of_a_kind(cards: list[Card]) -> tuple[HandRank, list[int]] | Non
 def _check_full_house(cards: list[Card]) -> tuple[HandRank, list[int]] | None:
 
     rank_counts = Counter(card.rank for card in cards)
-    frequencies = sorted(rank_counts.values(), reverse=True)
+    trips = sorted(
+        (rank for rank, count in rank_counts.items() if count >= 3),
+        reverse=True,
+    )
 
-    if frequencies[0] == 3 and frequencies[1] >= 2:
-        three_of_a_kind_rank = [rank for rank, count in rank_counts.items() if count == 3][0]
-        pair_rank = [rank for rank, count in rank_counts.items() if count >= 2 and rank != three_of_a_kind_rank][0]
-
-        return(HandRank.FULL_HOUSE, [three_of_a_kind_rank, pair_rank])
+    if trips:
+        three_of_a_kind_rank = trips[0]
+        pairs = sorted(
+            (
+                rank
+                for rank, count in rank_counts.items()
+                if rank != three_of_a_kind_rank and count >= 2
+            ),
+            reverse=True,
+        )
+        if pairs:
+            return (HandRank.FULL_HOUSE, [three_of_a_kind_rank, pairs[0]])
     
     return None
 
@@ -121,13 +131,18 @@ def _check_three_of_a_kind(cards: list[Card]) -> tuple[HandRank, list[int]] | No
 
 def _check_two_pair(cards: list[Card]) -> tuple[HandRank, list[int]] | None:
     rank_counts = Counter(card.rank for card in cards)
-    frequencies = sorted(rank_counts.values(), reverse=True)
+    pair_ranks = sorted(
+        (rank for rank, count in rank_counts.items() if count == 2),
+        reverse=True,
+    )
 
-    if frequencies[:2] == [2,2]:
-        pair_ranks = sorted([rank for rank, count in rank_counts.items() if count == 2], reverse=True)
-        kickers = sorted([rank for rank, count in rank_counts.items() if count != 2], reverse=True)
-
-        return(HandRank.TWO_PAIR, [pair_ranks[0], pair_ranks[1], kickers[0]])
+    if len(pair_ranks) >= 2:
+        top_pairs = pair_ranks[:2]
+        kickers = sorted(
+            (rank for rank in rank_counts if rank not in top_pairs),
+            reverse=True,
+        )
+        return (HandRank.TWO_PAIR, [top_pairs[0], top_pairs[1], kickers[0]])
     
     return None
 

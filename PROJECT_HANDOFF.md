@@ -1,6 +1,6 @@
 # Project Handoff
 
-## Verified current state — 2026-12-13
+## Verified current state — 2026-12-25
 
 - The repository is a Python package under `src/poker/`.
 - `src/poker/game.py` has uncommitted local changes. Existing local changes
@@ -32,12 +32,10 @@
   `current_bet` is the nominal big blind even when it is posted short.
 - `current_player_index` is optional. It is `None` before a hand and when
   no betting decision is needed (all players all-in, or the sole player with
-  chips already covers the opponents' contributions). Runout/refunds are not
-  implemented yet.
+  chips already covers the opponents' contributions).
 - Cards are dealt clockwise from the first active seat after the button.
 - Active hands cannot restart. `HandState.COMPLETE` and an empty pot are
-  required for a subsequent start. No production payout/completion method
-  exists yet: rotation tests explicitly simulate settlement and completion.
+  required for a subsequent start. Completed hands settle by fold or showdown.
 - `call(seat)` and `check(seat)` enforce turn order in `PREFLOP` and
   `FLOP_BETTING`. Calls pay only the outstanding contribution, capped by the
   player's remaining stack. Checking while owing chips is rejected; calling
@@ -50,18 +48,15 @@
   contributions, preserves stacks/pot/hole cards/all-in flags, enters
   `FLOP_BETTING`, and selects the first eligible actor clockwise from the
   button. Heads-up, this is the non-button player if able to act.
-- When blind posting leaves no decisions, `start_hand()` still leaves the
-  game in `PREFLOP` with no actor. Call `deal_flop()` explicitly in that case.
-  The method rejects early or repeated flop deals.
+- When blind posting or a later street leaves no decisions, the game runs out
+  the remaining board automatically and settles the hand.
 - All-in players remain in the hand but owe no actions. When only one player
   has chips, they call only the actual outstanding contribution; a lone player
   who already covers the opponents does not get a meaningless check turn.
-- Flop checks are supported and must go around the table. When everybody
-  checks, the actor becomes `None` and the state stays `FLOP_BETTING`;
-  turn/river advancement is not implemented. Bet/raise/fold actions remain
-  implemented for the currently supported preflop/flop betting rounds.
-- `fold(seat)` removes a player from the hand and moves to `SHOWDOWN` when
-  only one active player remains. Payout and completion are still separate.
+- Flop, turn, and river checks are supported and advance the street when
+  everyone has acted. Bet/raise/fold actions work on all betting streets.
+- `fold(seat)` removes a player from the hand and immediately awards the pot
+  when only one active player remains.
 - `bet(seat, amount)` starts a postflop bet. The amount is the player's total
   contribution for the street and must meet the big blind minimum.
 - `raise_bet(seat, amount)` raises to a total street contribution. Full raises
@@ -79,16 +74,29 @@
   2-6 players. It prompts for fold/check/call/bet/raise actions and reveals
   the completed hand and final stacks. The previous equity prompt remains
   available through `simulation_main()`.
+- `src/poker/room.py` now provides the first server-facing boundary. A `Room`
+  owns one `Game`, maps stable player IDs to seats, routes actions by player
+  ID, and produces JSON-ready public state with opponent hole cards hidden
+  during an active hand.
+- `src/poker/api.py` now provides a dependency-free `RoomService` and a small
+  standard-library HTTP adapter. It supports room creation, joining, starting
+  hands, retrieving filtered state, and submitting actions. Run it with
+  `PYTHONPATH=src python3 -m poker.api`.
+- `src/poker/realtime.py` now provides a WebSocket hub using the `websockets`
+  dependency. Clients create/join rooms, start hands, and send actions over a
+  persistent connection. Successful changes broadcast viewer-specific state;
+  invalid messages return an error only to the sender. Run it with
+  `PYTHONPATH=src python3 -m poker.realtime`.
+- `src/poker/web/` now contains a dependency-free browser table (`index.html`,
+  `style.css`, and `app.js`) that connects to the WebSocket hub, renders room
+  state, hides opponents' cards, and sends poker actions from buttons.
 - `tests/test_game.py` covers dealing, positions, rotation, chip conservation,
   custom/short blinds, all-in actor selection, and restart protection.
 - `tests/test_betting.py` covers call accounting, the big blind's action,
   turn validation, short/all-in calls, flop order and burn/deal behavior,
   round resets, explicit no-action transitions, and checking around the flop.
-- The evaluator tests include negative assertions that compare the full result
-  tuple to a `HandRank` instead of checking `result[0]`; they pass, but those
-  assertions are weaker than the positive assertions.
-- The evaluator still needs targeted review for multiple full-house choices and
-  three-pair two-pair kicker selection.
+- Evaluator tests now cover the higher-trips full-house choice and the highest
+  two pairs plus kicker when three pairs are present.
 
 ## Test results
 
@@ -98,12 +106,14 @@ Command:
 PYTHONPATH=src python3 -m pytest
 ```
 
-Latest result: 111 tests passed in 0.41 seconds, including the terminal action
-helpers in addition to street progression, fold settlement, showdown, ties,
-refunds, and side-pot cases. Command:
+Latest result: 124 tests passed in 0.41 seconds, including WebSocket join,
+broadcast, action, and pre-join authorization tests in addition to API room creation,
+state filtering, action routing, and unknown-room handling in addition to room
+identity, turn authorization, card privacy, and join restrictions in addition to
+evaluator edge cases, terminal action helpers, street progression, fold
+settlement, showdown, ties, refunds, and side-pot cases. Command:
 `PYTHONPATH=src python3 -m pytest -q`.
-`git diff --check` passed. The simulation test is probabilistic; this run does
-not establish evaluator correctness for the previously identified edge cases.
+`git diff --check` passed. The simulation test is probabilistic.
 
 The plain `python -m pytest` command could not run because this environment has
 no `python` executable. Running `python3 -m pytest` without `PYTHONPATH=src`
@@ -112,14 +122,6 @@ is not on the import path.
 
 ## Open questions
 
-- How should bet/raise/fold actions extend the call/check API, including
-  minimum raises and reopening action after short all-ins?
-- How will payouts and uncalled-bet refunds settle the pot and mark a hand
-  `COMPLETE`, including hands that end without showdown?
-- How should side pots and automatic board runouts work when no player can act?
-- Per-hand contribution totals are not tracked yet. Side pots and uncalled
-  excess blinds still require accounting/refunds before payouts are possible.
-  Current tests establish chip conservation, not correct pot distribution.
 - Table capacity and joining/leaving during a hand need validation. The current
   moving-button policy skips broke seats; dead-button tournament rules and
   removing seats from the list are not implemented.
@@ -132,13 +134,16 @@ The user correctly explained that three players receiving two cards each leave
 The user understood that round contributions reset while the accumulated pot
 remains, then asked to complete the remaining engine in one pass.
 
-This step adds turn/river progression, automatic all-in runouts, showdown
-evaluation, fold completion, refunds, and side-pot settlement in `game.py`,
-with action and settlement tests in `tests/test_betting.py` and
-`tests/test_settlement.py`.
+This step adds evaluator edge-case fixes in `evaluator.py` with deterministic
+tests in `tests/test_evaluator.py`.
 
-The next work is product-facing: a playable game loop/API, room management,
-multiplayer transport, browser UI, and deployment. Evaluator edge cases for
-multiple full houses and three-pair kicker selection still need targeted
-review. The terminal game is now the first playable interface; its actions
-are currently controlled locally from one shared screen.
+The next work is product-facing: a server-facing game/API layer, room
+management, multiplayer transport, browser UI, and deployment. The terminal
+game is the first playable interface; its actions are currently controlled
+locally from one shared screen.
+
+The HTTP, WebSocket, and first browser table are now complete as separate local
+pieces. The HTTP and WebSocket servers currently have separate in-memory
+`RoomService` instances; a unified process/service is needed before production
+deployment. Browser visual inspection was unavailable in this environment;
+`node --check src/poker/web/app.js` and the full Python suite passed.

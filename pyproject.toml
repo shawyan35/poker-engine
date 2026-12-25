@@ -5,6 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "poker-engine"
 version = "0.1.0"
+dependencies = [
+    "websockets>=10.4,<11",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]

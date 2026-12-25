@@ -135,6 +135,22 @@ def test_full_house2():
     assert result[0] == HandRank.FULL_HOUSE
     assert result[1] == [5, 4]
 
+
+def test_full_house_uses_highest_trips_when_two_trips_exist():
+    cards = [
+        Card(Rank.TWO, Suit.SPADE),
+        Card(Rank.TWO, Suit.HEART),
+        Card(Rank.TWO, Suit.DIAMOND),
+        Card(Rank.ACE, Suit.SPADE),
+        Card(Rank.ACE, Suit.HEART),
+        Card(Rank.ACE, Suit.DIAMOND),
+        Card(Rank.KING, Suit.CLUB),
+    ]
+
+    result = evaluate(cards)
+
+    assert result == (HandRank.FULL_HOUSE, [14, 2])
+
 def test_no_full_house():
     no_boat_cards = [card6, card11, card7, card34, card51, card16, card31]
     result = evaluate(no_boat_cards)
@@ -200,6 +216,22 @@ def test_two_pair2():
 
     assert result[0] == HandRank.TWO_PAIR
     assert result[1] == [6, 3, 13]
+
+
+def test_two_pair_uses_highest_two_pairs_and_remaining_kicker():
+    cards = [
+        Card(Rank.TWO, Suit.SPADE),
+        Card(Rank.TWO, Suit.HEART),
+        Card(Rank.FIVE, Suit.SPADE),
+        Card(Rank.FIVE, Suit.HEART),
+        Card(Rank.NINE, Suit.SPADE),
+        Card(Rank.NINE, Suit.HEART),
+        Card(Rank.ACE, Suit.CLUB),
+    ]
+
+    result = evaluate(cards)
+
+    assert result == (HandRank.TWO_PAIR, [9, 5, 14])
 
 def test_no_two_pair():
     two_pair_cards = [card16, card14, card2, card15, card52, card51, card50]
